@@ -1,6 +1,19 @@
 # graphify knowledge-graph output (regenerated with /graphify)
 graphify-out/
 
+# AI assistant / coding agent files
+CLAUDE.md
+.claude/
+AGENTS.md
+GEMINI.md
+.gemini/
+.codex/
+.cursor/
+.cursorrules
+.windsurfrules
+.clinerules
+.aider*
+
 # Dart and Flutter
 .dart_tool/
 .pub-cache/
