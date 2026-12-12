@@ -65,6 +65,21 @@ Return/Land/Brake actions.*
 
 ## Environment setup
 
+**Scripted setup** (pinned Flutter in `.tools/`, gitignored; each step is skipped when already done):
+
+```bash
+tool/setup_linux_env.sh --build          # Ubuntu 22.04+: apt packages, Flutter, pub get, release build
+```
+
+```bat
+tool\setup_windows_env.cmd -Build        :: Windows 10/11: Git, NuGet, Flutter, VS 2022 C++ Build Tools,
+                                         :: Developer Mode + long paths, pub get, release .exe
+```
+
+On Windows, installing the Visual Studio Build Tools and turning on Developer Mode and Win32 long
+paths need administrator rights: the script asks Windows for approval only for what is missing
+(`-SkipAdmin` never asks). The manual steps follow.
+
 **1. Flutter 3.47 stable** (includes Dart 3.13): <https://docs.flutter.dev/get-started/install>, or on Linux:
 
 ```bash

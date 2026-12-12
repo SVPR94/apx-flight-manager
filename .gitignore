@@ -14,6 +14,9 @@ GEMINI.md
 .clinerules
 .aider*
 
+# Pinned Flutter SDK, portable Git and downloads (tool/setup_*_env.*)
+.tools/
+
 # Dart and Flutter
 .dart_tool/
 .pub-cache/
