@@ -1,0 +1,8 @@
+# Scripts that run on Linux must keep LF line endings even in a Windows
+# checkout (Git for Windows defaults to core.autocrlf=true).
+*.sh    text eol=lf
+*.py    text eol=lf
+# Windows-only scripts keep CRLF.
+*.ps1   text eol=crlf
+*.cmd   text eol=crlf
+*.bat   text eol=crlf

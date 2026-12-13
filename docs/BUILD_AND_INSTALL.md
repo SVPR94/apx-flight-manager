@@ -75,13 +75,29 @@ sudo usermod -aG dialout $USER
 
 ## 3. Windows 10 / 11 (x64)
 
-**Prerequisites**
+**Scripted setup and build** (from the repository root):
+```bat
+tool\setup_windows_env.cmd           :: environment only
+tool\setup_windows_env.cmd -Build    :: environment + release .exe (verified at the end)
+```
+It installs what is missing: portable Git, `nuget.exe` and the pinned Flutter into `.tools\` (gitignored),
+Visual Studio 2022 Build Tools with the C++ desktop workload, Developer Mode and Win32 long paths.
+The last three need administrator rights, so Windows asks for approval (once for the VS install,
+once for both settings); `-SkipAdmin` reports them instead. Flutter and Git are added to the user PATH (`-NoPersist` skips that; then call
+`.tools\env.cmd` or dot-source `.tools\env.ps1` in each shell).
+
+**Prerequisites** (what the script installs, for a manual setup)
 - Flutter SDK (unzip the Windows release, add `flutter\bin` to `PATH`).
 - **Visual Studio 2022** (Community is fine) with the **"Desktop development with C++"**
   workload. Visual Studio Code is not enough.
 - Git for Windows.
+- `nuget.exe` on `PATH` (the `flutter_tts` plugin's Windows build fetches C++/WinRT with it;
+  <https://www.nuget.org/downloads>).
 - Turn on **Developer Mode** (Settings → System → For developers). Flutter plugins
   need symlink support.
+- Turn on **Win32 long paths** (`HKLM\SYSTEM\CurrentControlSet\Control\FileSystem`,
+  `LongPathsEnabled` = 1). The `media_kit` plugin's MSBuild logs exceed 260 characters,
+  and the build fails with `MSB3491 ... exceeds the OS max path limit` without it.
 
 **Run**
 ```powershell
@@ -95,6 +111,14 @@ flutter build windows --release
 ```
 Output: `apps\flight_manager\build\windows\x64\runner\Release\`. Ship the whole
 `Release` folder; start `apx_flight_manager.exe`.
+
+**Package a release** (zip for a GitHub release):
+```bat
+tool\package_windows.cmd            :: or: tool\package_windows.cmd -Build
+```
+Writes `dist\apx-flight-manager-<version>-windows-x64.zip` (the `Release` folder plus the Visual C++
+runtime DLLs and LICENSE, in one top-level folder) and a `.sha256` file. `<version>` comes from
+`apps/flight_manager/pubspec.yaml`. Attach both files to the GitHub release for tag `v<version>`.
 
 **Firewall**: on the first UDP connection Windows asks whether to allow network
 access. Allow it on private networks, or the app won't receive telemetry on UDP 14550
