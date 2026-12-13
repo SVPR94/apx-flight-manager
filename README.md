@@ -63,6 +63,13 @@ Return/Land/Brake actions.*
 
 ---
 
+## Download
+
+Windows 10/11 (x64): download `apx-flight-manager-<version>-windows-x64.zip` from
+[Releases](https://github.com/SVPR94/apx-flight-manager/releases/latest), unzip it anywhere and run
+`apx_flight_manager.exe`. Nothing else to install; the Visual C++ runtime is included. Check the
+download against the `.sha256` file next to it.
+
 ## Environment setup
 
 **Scripted setup** (pinned Flutter in `.tools/`, gitignored; each step is skipped when already done):
@@ -151,6 +158,9 @@ In the [APX firmware](https://github.com/SVPR94/apx-firmware) repository:
 cmake --preset sitl && cmake --build build/sitl -j$(nproc)
 python3 sitl/sim_vehicle.py --vehicle hex_x --sim gazebo     # or: --vehicle quad_x --sim builtin
 ```
+
+On Windows: `tools\setup_windows_env.cmd -NativeSimulator` once, then
+`tools\run_sitl_windows.cmd -Native` (built-in physics; Gazebo needs WSL2, see the firmware README).
 
 In APX Flight Manager, the connect form on the Fly view: **TCP** → host `127.0.0.1`, port `5760`
 → **Connect**. (UDP listen on `14550` also works, as long as nothing else is listening there.)

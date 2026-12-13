@@ -17,6 +17,9 @@ GEMINI.md
 # Pinned Flutter SDK, portable Git and downloads (tool/setup_*_env.*)
 .tools/
 
+# Release packages (tool/package_windows.ps1)
+dist/
+
 # Dart and Flutter
 .dart_tool/
 .pub-cache/

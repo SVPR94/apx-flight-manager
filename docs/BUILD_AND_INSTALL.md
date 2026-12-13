@@ -112,6 +112,14 @@ flutter build windows --release
 Output: `apps\flight_manager\build\windows\x64\runner\Release\`. Ship the whole
 `Release` folder; start `apx_flight_manager.exe`.
 
+**Package a release** (zip for a GitHub release):
+```bat
+tool\package_windows.cmd            :: or: tool\package_windows.cmd -Build
+```
+Writes `dist\apx-flight-manager-<version>-windows-x64.zip` (the `Release` folder plus the Visual C++
+runtime DLLs and LICENSE, in one top-level folder) and a `.sha256` file. `<version>` comes from
+`apps/flight_manager/pubspec.yaml`. Attach both files to the GitHub release for tag `v<version>`.
+
 **Firewall**: on the first UDP connection Windows asks whether to allow network
 access. Allow it on private networks, or the app won't receive telemetry on UDP 14550
 (or video on UDP 5600).
