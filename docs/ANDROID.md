@@ -203,4 +203,7 @@ orientation option shows only where `orientationOptionProvider` is true (Android
 - Tile folders through the Storage Access Framework (or copying a folder into app storage).
 - Sibling-file lookup (world files, Shapefile sidecars) for picked files.
 - Bluetooth telemetry radios.
-- Release keystore and signing.
+- Idle CPU while connected (26–59 % of one core): widgets rebuild on the 15 Hz frame tick even
+  when nothing changed; profile with `flutter run --profile` and move them to state changes.
+- Link "sequence loss" of 1–4 % reported on a lossless TCP link: compare with the desktop app.
+- Portrait Plan view: the tools column is cut at the sheet edge; the empty sheet is too tall.
