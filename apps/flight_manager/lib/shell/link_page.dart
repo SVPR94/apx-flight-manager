@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../connect/connect_form.dart';
 import '../design/components.dart';
+import '../design/layout.dart';
 import '../design/tokens.dart';
 import '../state/connection.dart';
 
@@ -24,7 +25,7 @@ class LinkPage extends ConsumerWidget {
     return ColoredBox(
       color: p.plate,
       child: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(context.isCompact ? 16 : 24),
         children: [
           const Text('Link', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
           const SizedBox(height: 16),
@@ -46,7 +47,8 @@ class LinkPage extends ConsumerWidget {
   }
 
   Widget _card(BuildContext context, Widget child) => Container(
-    width: 380,
+    // Cards side by side on a wide screen, full width stacked on a phone.
+    width: context.isCompact ? double.infinity : 380,
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
       color: context.alloy.brightness == Brightness.light ? Colors.white : context.alloy.canvas,

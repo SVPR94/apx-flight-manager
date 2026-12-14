@@ -299,7 +299,9 @@ class _SensorCalibrationPageState extends ConsumerState<SensorCalibrationPage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(_statusMsg, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                        Flexible(
+                          child: Text(_statusMsg, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                        ),
                         Text('$_progress%', style: AlloyText.mono(13)),
                       ],
                     ),
@@ -356,15 +358,16 @@ class _SensorCalibrationPageState extends ConsumerState<SensorCalibrationPage> {
               // Action buttons
               Row(
                 children: [
-                  if (_step == CalStep.inProgress)
-                    AlloyButton(icon: LucideIcons.x, label: 'Abort Calibration', onPressed: _cancelCalibration)
-                  else
-                    AlloyButton(
-                      icon: LucideIcons.play,
-                      label: 'Start ${_sensorName(_activeSensor)} Calibration',
-                      primary: true,
-                      onPressed: () => _startCalibration(_activeSensor),
-                    ),
+                  Flexible(
+                    child: _step == CalStep.inProgress
+                        ? AlloyButton(icon: LucideIcons.x, label: 'Abort Calibration', onPressed: _cancelCalibration)
+                        : AlloyButton(
+                            icon: LucideIcons.play,
+                            label: 'Start ${_sensorName(_activeSensor)} Calibration',
+                            primary: true,
+                            onPressed: () => _startCalibration(_activeSensor),
+                          ),
+                  ),
                 ],
               ),
             ],
@@ -440,7 +443,9 @@ class _CompassInstructions extends StatelessWidget {
           children: [
             Icon(LucideIcons.compass, size: 20, color: palette.accentInk),
             const SizedBox(width: 8),
-            const Text('APX Compass (CalMag) Routine', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            Flexible(
+              child: Text('APX Compass (CalMag) Routine', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -509,9 +514,11 @@ class _AccelInstructions extends StatelessWidget {
           children: [
             Icon(LucideIcons.move3d, size: 20, color: palette.accentInk),
             const SizedBox(width: 8),
-            const Text(
+            Flexible(
+              child: Text(
               'APX Accelerometer (CalAccel) Level Trim',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
             ),
           ],
         ),
@@ -550,9 +557,11 @@ class _GyroInstructions extends StatelessWidget {
           children: [
             Icon(LucideIcons.rotateCcw, size: 20, color: palette.accentInk),
             const SizedBox(width: 8),
-            const Text(
+            Flexible(
+              child: Text(
               'APX Gyroscope (CalGyro) Stillness Calibration',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
             ),
           ],
         ),
@@ -592,9 +601,11 @@ class _BaroInstructions extends StatelessWidget {
           children: [
             Icon(LucideIcons.gauge, size: 20, color: palette.accentInk),
             const SizedBox(width: 8),
-            const Text(
+            Flexible(
+              child: Text(
               'Barometer Ground Pressure Baseline',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
             ),
           ],
         ),

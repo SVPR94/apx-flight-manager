@@ -7,10 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'design/layout.dart';
 import 'design/tokens.dart';
 import 'shell/shell.dart';
 import 'state/appearance.dart';
 import 'state/audio.dart';
+import 'state/screen_orientation.dart';
 import 'state/storage.dart';
 
 Future<void> main() async {
@@ -33,11 +35,15 @@ class FlightManagerApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Eagerly instantiate voice announcer so it begins listening to vehicle connection events.
     ref.read(audioAnnouncerProvider);
+    // Applies the saved orientation (Android: landscape unless Settings says portrait).
+    ref.read(screenOrientationProvider);
 
     return MaterialApp(
       title: 'APX Flight Manager',
       debugShowCheckedModeBanner: false,
       theme: alloyTheme(ref.watch(appearanceProvider)),
+      // Settings → General → UI scale; dialogs and menus scale with the pages.
+      builder: (context, child) => UiScaleBox(scale: ref.watch(uiScaleProvider), child: child!),
       home: const AppShell(),
     );
   }

@@ -14,6 +14,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../connect/connect_form.dart';
 import '../design/components.dart';
+import '../design/layout.dart';
 import '../design/tokens.dart';
 import '../map/layers_panel.dart';
 import '../map/map_dialogs.dart';
@@ -286,7 +287,19 @@ class _FlyViewState extends ConsumerState<FlyView> with SingleTickerProviderStat
     final conn = ref.watch(connectionProvider);
     final session = conn?.session;
 
-    final toolsTop = conn == null ? 16.0 : 132.0;
+    // Phone (compact): the status chips take the top left, the map tools the
+    // right edge from the top, and the instruments sit over the actions
+    // across the bottom. Wide: status centred on top, tools and actions in a
+    // right-hand column, instruments bottom left.
+    final compact = context.isCompact;
+    // Phone in landscape (short): map tools down the left edge, the status
+    // chips along the top, instruments bottom left and actions bottom right,
+    // as in other ground stations.
+    final short = context.isShort;
+    const besideTools = 16 + Alloy.touch + 16;
+    final toolsTop = (conn == null || compact || short) ? 16.0 : 132.0;
+    // Banners (geofence drawing, overlay corners) go under the status chips.
+    final bannerTop = short && conn != null ? 76.0 : toolsTop;
     final hudBottom = (conn != null && session?.state.value != SessionState.waiting) ? 180.0 : 16.0;
     final videoOn = ref.watch(videoSettingsProvider.select((s) => s.enabled));
     final layout = ref.watch(videoLayoutProvider);
@@ -313,26 +326,22 @@ class _FlyViewState extends ConsumerState<FlyView> with SingleTickerProviderStat
     // Map tools, layers, and geofence panels share the right edge with the action
     // panel, so they live in one column: the tools and panels above, the
     // action panel below.
+    final tools = Flexible(
+      child: SingleChildScrollView(child: _flyTools(session, videoOn: videoOn)),
+    );
     final right = Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
+      crossAxisAlignment: short ? CrossAxisAlignment.start : CrossAxisAlignment.end,
       children: [
         Expanded(
           child: Row(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,
-            children: [
-              ?layers,
-              ?fencePanel,
-              Flexible(
-                child: SingleChildScrollView(
-                  child: _flyTools(session, videoOn: videoOn),
-                ),
-              ),
-            ],
+            // Short: tools at the left edge, their panels opening to the right.
+            children: short ? [tools, ?layers, ?fencePanel] : [?layers, ?fencePanel, tools],
           ),
         ),
-        if (conn != null) ...[
+        if (conn != null && !compact && !short) ...[
           const SizedBox(height: 16),
           Consumer(
             builder: (context, ref, _) {
@@ -365,12 +374,14 @@ class _FlyViewState extends ConsumerState<FlyView> with SingleTickerProviderStat
         else ...[
           Positioned(
             top: 16,
-            left: 16,
-            right: 16,
+            left: short ? besideTools : 16,
+            right: compact ? 16 + Alloy.touch + 12 : 16,
             child: Column(
               spacing: 10,
+              crossAxisAlignment: compact ? CrossAxisAlignment.start : CrossAxisAlignment.center,
               children: [
-                Center(
+                Align(
+                  alignment: compact ? Alignment.centerLeft : Alignment.center,
                   child: StatusRail(connection: conn, onResult: _report),
                 ),
                 NotificationCapsule(alerts: conn.alerts, local: _local),
@@ -378,36 +389,73 @@ class _FlyViewState extends ConsumerState<FlyView> with SingleTickerProviderStat
               ],
             ),
           ),
-          // Instruments along the bottom left, clear of the right column.
+          // Instruments along the bottom left, clear of the right column; on a
+          // phone, centred above the full-width actions.
           Positioned(
-            left: 16,
-            right: 16 + 300 + 16,
+            left: short ? besideTools : 16,
+            right: compact ? 16 : 16 + 300 + 16,
+            bottom: 16,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Consumer(
+                  builder: (context, ref, _) {
+                    ref.watch(frameTickProvider);
+                    final s = session!.telemetry.snapshot;
+                    return Wrap(
+                      alignment: compact ? WrapAlignment.center : WrapAlignment.start,
+                      crossAxisAlignment: WrapCrossAlignment.end,
+                      spacing: 16,
+                      runSpacing: 12,
+                      children: [
+                        // Shrinks (never grows) when a landscape phone leaves less than its width.
+                        if (session.state.value != SessionState.waiting)
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.bottomLeft,
+                            child: CockpitCluster(s: s, motion: _motion),
+                          ),
+                        if (s.customMode == 3 && s.missionTotal > 0)
+                          MissionProgress(s: s, mission: session.vehicleMission),
+                      ],
+                    );
+                  },
+                ),
+                if (compact)
+                  Consumer(
+                    builder: (context, ref, _) {
+                      ref.watch(frameTickProvider);
+                      return ActionStack(session: conn.session, onResult: _report, width: double.infinity);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ],
+        if (short)
+          Positioned(top: toolsTop, left: 16, bottom: 16, child: right)
+        else
+          Positioned(top: toolsTop, right: 16, bottom: 16, child: right),
+        if (short && conn != null)
+          Positioned(
+            right: 16,
             bottom: 16,
             child: Consumer(
               builder: (context, ref, _) {
                 ref.watch(frameTickProvider);
-                final s = session!.telemetry.snapshot;
-                return Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  spacing: 16,
-                  runSpacing: 16,
-                  children: [
-                    if (session.state.value != SessionState.waiting) CockpitCluster(s: s, motion: _motion),
-                    if (s.customMode == 3 && s.missionTotal > 0) MissionProgress(s: s, mission: session.vehicleMission),
-                  ],
-                );
+                return ActionStack(session: conn.session, onResult: _report);
               },
             ),
           ),
-        ],
-        Positioned(top: toolsTop, right: 16, bottom: 16, child: right),
         // Geofence drawing/moving banner. The Positioned must stay the Stack's direct
         // child: a bare zero-size child would be non-positioned, and the Stack
         // would size itself to it (0×0) whenever the connect form isn't shown.
         Positioned(
-          left: 16,
-          right: 80,
-          top: toolsTop,
+          left: short ? besideTools : 16,
+          right: short ? 16 : 80,
+          top: bannerTop,
           child: Consumer(
             builder: (context, ref, _) {
               final fence = ref.watch(fenceProvider);
@@ -472,9 +520,9 @@ class _FlyViewState extends ConsumerState<FlyView> with SingleTickerProviderStat
         // Corner editing: under the status rail, where the bottom panels can't cover it.
         if (_editing != null)
           Positioned(
-            left: 16,
-            right: 80,
-            top: toolsTop,
+            left: short ? besideTools : 16,
+            right: short ? 16 : 80,
+            top: bannerTop,
             child: Center(child: _editBar()),
           ),
         // The floating PiP window floats on top of the entire stack so it NEVER goes
@@ -482,7 +530,9 @@ class _FlyViewState extends ConsumerState<FlyView> with SingleTickerProviderStat
         if (pip)
           PipWindow(
             layout: layout,
-            insets: EdgeInsets.fromLTRB(16, toolsTop, 16 + Alloy.touch + 12, hudBottom),
+            insets: short
+                ? EdgeInsets.fromLTRB(besideTools - 4, bannerTop, 16, hudBottom)
+                : EdgeInsets.fromLTRB(16, toolsTop, 16 + Alloy.touch + 12, hudBottom),
             label: videoMain ? 'Map' : 'Video',
             onSwap: layoutCtl.swap,
             onHide: () => layoutCtl.setPipVisible(false),
@@ -531,11 +581,7 @@ class _FlyViewState extends ConsumerState<FlyView> with SingleTickerProviderStat
               },
             ),
             _VideoLayoutButton(active: layout.mode == FlyLayoutMode.videoOnly),
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              height: 1,
-              color: p.hairline,
-            ),
+            Container(margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), height: 1, color: p.hairline),
           ],
 
           // ── Map Navigation Tools (Consistent Fixed Positions) ──
@@ -592,11 +638,7 @@ class _FlyViewState extends ConsumerState<FlyView> with SingleTickerProviderStat
 
           // ── Video Controls (Consistent Fixed Positions at Bottom) ──
           if (videoOn) ...[
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              height: 1,
-              color: p.hairline,
-            ),
+            Container(margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), height: 1, color: p.hairline),
             Consumer(
               builder: (context, ref, _) {
                 final s = ref.watch(videoManagerProvider);
@@ -912,11 +954,7 @@ class _MissionArrows extends ConsumerWidget {
     final (pts, home) = _missionGeometry(ref.watch(_missionViewProvider));
     final route = [if (home != null && pts.isNotEmpty) home, for (final (_, la, lo, _) in pts) LatLng(la, lo)];
     if (route.length < 2) return const SizedBox.shrink();
-    return IgnorePointer(
-      child: FlightPathArrowsLayer(
-        runs: [(route, const Color(0xFFFF9500))],
-      ),
-    );
+    return IgnorePointer(child: FlightPathArrowsLayer(runs: [(route, const Color(0xFFFF9500))]));
   }
 }
 
@@ -976,13 +1014,7 @@ class _MissionPins extends ConsumerWidget {
 
 /// Renders the safety geofence highlighted polygon and draggable vertex handles.
 class GeofenceMapLayer extends ConsumerStatefulWidget {
-  const GeofenceMapLayer({
-    super.key,
-    required this.mapKey,
-    required this.map,
-    this.onDragStart,
-    this.onDragEnd,
-  });
+  const GeofenceMapLayer({super.key, required this.mapKey, required this.map, this.onDragStart, this.onDragEnd});
 
   final GlobalKey mapKey;
   final MapController map;

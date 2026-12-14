@@ -8,6 +8,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../design/layout.dart';
 import '../state/map_tiles.dart';
 import '../state/overlays.dart';
 
@@ -72,6 +73,10 @@ class _ServerTileLayerState extends State<ServerTileLayer> {
   @override
   Widget build(BuildContext context) => TileLayer(
     urlTemplate: widget.url,
+    // Keep tiles at their physical size whatever the UI scale, so shrinking
+    // the panels (Settings → General → UI scale) does not shrink the map's
+    // roads and labels with them.
+    tileDimension: (256 / UiScale.of(context)).round(),
     maxNativeZoom: widget.maxNativeZoom,
     tileBounds: widget.bounds,
     tileProvider: _provider,

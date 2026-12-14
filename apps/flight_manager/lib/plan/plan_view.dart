@@ -13,6 +13,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../design/components.dart';
+import '../design/layout.dart';
 import '../design/tokens.dart';
 import '../fly/instruments.dart';
 import '../map/layers_panel.dart';
@@ -41,6 +42,10 @@ class _PlanViewState extends ConsumerState<PlanView> {
   final _map = MapController();
   final _mapKey = GlobalKey();
   bool _layersOpen = false;
+  // Compact (phone) layout state, refreshed on every build.
+  bool _compact = false;
+  bool _panelOpen = true;
+  double _panelHeight = 320;
 
   /// An element being dragged: shown live, committed on release (one undo step).
   MissionElement? _preview;
@@ -87,6 +92,10 @@ class _PlanViewState extends ConsumerState<PlanView> {
     return _map.camera.screenOffsetToLatLng(box.globalToLocal(global));
   }
 
+  /// The side panel: narrower on a landscape phone so the map keeps most of
+  /// the width.
+  double get _sideWidth => context.isShort ? 340 : 400;
+
   void _zoomTo(MissionElement? e) {
     final home = ref.read(planHomeProvider);
     final pts = e == null ? [?home, ...ref.read(planProvider).plan.elements.expand((x) => x.anchors)] : e.anchors;
@@ -97,7 +106,14 @@ class _PlanViewState extends ConsumerState<PlanView> {
     }
     final b = GeoBounds.around(pts);
     _map.fitCamera(
-      CameraFit.bounds(bounds: toLatLngBounds(b), padding: const EdgeInsets.fromLTRB(440, 80, 100, 80), maxZoom: 19),
+      CameraFit.bounds(
+        bounds: toLatLngBounds(b),
+        // Clear of the plan panel: on the left (wide) or the bottom sheet (phone).
+        padding: _compact
+            ? EdgeInsets.fromLTRB(40, 60, 80, (_panelOpen ? _panelHeight : 0) + 60)
+            : EdgeInsets.fromLTRB(_sideWidth + 40, 80, 100, 80),
+        maxZoom: 19,
+      ),
     );
   }
 
@@ -115,16 +131,40 @@ class _PlanViewState extends ConsumerState<PlanView> {
     if (ref.watch(connectionProvider.select((c) => c == null))) _centredOnVehicle = false;
     final st = ref.watch(planProvider);
     final drawing = st.tool == PlanTool.survey || st.tool == PlanTool.corridor;
+    // Phone (compact): the plan panel is a bottom sheet over the lower part of
+    // the map, which the map tools, layers and tool bar stay clear of; the
+    // tools can hide it to see the whole map.
+    _compact = context.isCompact;
+    _panelHeight = (MediaQuery.sizeOf(context).height * 0.45).clamp(220.0, 520.0);
+    final sheet = _compact && _panelOpen;
+    final aboveSheet = sheet ? _panelHeight + 32 : 16.0;
     return Stack(
       children: [
         Positioned.fill(child: _mapLayer(st)),
-        Positioned(top: 16, left: 16, bottom: 16, child: PlanPanel(onZoomTo: _zoomTo)),
-        Positioned(top: 16, right: 16, child: _tools(st)),
+        if (!_compact)
+          Positioned(top: 16, left: 16, bottom: 16, child: PlanPanel(onZoomTo: _zoomTo, width: _sideWidth))
+        else if (sheet)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 16,
+            height: _panelHeight,
+            child: PlanPanel(onZoomTo: _zoomTo, width: double.infinity),
+          ),
+        if (_compact)
+          Positioned(
+            top: 16,
+            right: 16,
+            bottom: aboveSheet,
+            child: SingleChildScrollView(child: _tools(st)),
+          )
+        else
+          Positioned(top: 16, right: 16, child: _tools(st)),
         if (_layersOpen)
           Positioned(
             top: 16,
             right: 72,
-            bottom: 16,
+            bottom: aboveSheet,
             child: Align(
               alignment: Alignment.topRight,
               child: LayersPanel(
@@ -137,7 +177,12 @@ class _PlanViewState extends ConsumerState<PlanView> {
             ),
           ),
         if (st.tool != PlanTool.select)
-          Positioned(left: 432, right: 80, bottom: 16, child: Center(child: _toolBar(st, drawing))),
+          Positioned(
+            left: _compact ? 16 : _sideWidth + 32,
+            right: _compact ? 72 : 80,
+            bottom: aboveSheet,
+            child: Center(child: _toolBar(st, drawing)),
+          ),
       ],
     );
   }
@@ -149,7 +194,11 @@ class _PlanViewState extends ConsumerState<PlanView> {
       active: st.tool == t,
       onPressed: () => _ctl.setTool(st.tool == t ? PlanTool.select : t),
     );
-    return Column(
+    // A landscape phone is too short for both groups in one column: side by side.
+    return Flex(
+      direction: context.isShort ? Axis.horizontal : Axis.vertical,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 10,
       children: [
         Glass(
@@ -203,6 +252,13 @@ class _PlanViewState extends ConsumerState<PlanView> {
                 tooltip: 'Set planning home to the map centre',
                 onPressed: () => _ctl.setHome(toGeo(_map.camera.center)),
               ),
+              if (_compact)
+                GlassIconButton(
+                  icon: _panelOpen ? LucideIcons.panelBottomClose : LucideIcons.panelBottomOpen,
+                  tooltip: _panelOpen ? 'Hide the plan panel' : 'Show the plan panel',
+                  active: _panelOpen,
+                  onPressed: () => setState(() => _panelOpen = !_panelOpen),
+                ),
             ],
           ),
         ),

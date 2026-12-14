@@ -158,9 +158,12 @@ class MissionProgress extends StatelessWidget {
 
 /// Context‑sensitive actions, all checked against the firmware profile.
 class ActionStack extends StatefulWidget {
-  const ActionStack({super.key, required this.session, required this.onResult});
+  const ActionStack({super.key, required this.session, required this.onResult, this.width = 300});
   final VehicleSession session;
   final void Function(CommandResult) onResult;
+
+  /// 300 beside the map tools; the full width of a phone (double.infinity).
+  final double width;
 
   @override
   State<ActionStack> createState() => _ActionStackState();
@@ -313,7 +316,7 @@ class _ActionStackState extends State<ActionStack> {
 
     return Glass(
       child: SizedBox(
-        width: 300,
+        width: widget.width,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

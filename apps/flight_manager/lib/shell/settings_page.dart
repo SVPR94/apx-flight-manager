@@ -10,10 +10,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../design/components.dart';
 import '../design/fields.dart';
+import '../design/layout.dart';
 import '../design/tokens.dart';
 import '../fly/instruments.dart';
 import '../state/appearance.dart';
 import '../state/audio.dart';
+import '../state/screen_orientation.dart';
 import '../state/units.dart';
 import '../state/view_items.dart';
 import 'exit_dialog.dart';
@@ -46,58 +48,29 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final p = Theme.of(context).extension<AlloyPalette>() ?? AlloyPalette.silver;
-    // Material, not ColoredBox: list tiles and switches paint their ink on it.
-    return Material(
-      color: p.plate,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 230,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 24, 12, 12),
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(12, 0, 12, 14),
-                  child: Text('Settings', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
-                ),
-                for (final (i, (icon, label)) in _sections.indexed)
-                  ListTile(
-                    dense: true,
-                    selected: _section == i,
-                    selectedTileColor: p.accentBg,
-                    selectedColor: p.accentInk,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Alloy.radiusControl)),
-                    leading: Icon(icon, size: 18),
-                    title: Text(label),
-                    onTap: () => setState(() => _section = i),
-                  ),
-              ],
-            ),
+    return MasterDetail(
+      title: 'Settings',
+      sections: _sections,
+      selected: _section,
+      onSelect: (i) => setState(() => _section = i),
+      // A phone has no dock, so Exit lives at the foot of the Settings list.
+      listFooter: [
+        if (context.isCompact)
+          ListTile(
+            leading: const Icon(LucideIcons.power, size: 18, color: Color(0xFFE0622B)),
+            title: const Text('Exit', style: TextStyle(color: Color(0xFFE0622B))),
+            onTap: () => confirmAndExitApp(context, ref),
           ),
-          VerticalDivider(width: 1, color: p.hairline),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 860),
-                  child: switch (_section) {
-                    0 => const _General(),
-                    1 => const _UnitsSection(),
-                    2 => const _AudioSection(),
-                    3 => const MapSettingsSection(),
-                    4 => const VideoSettingsSection(),
-                    5 => const ViewItemsSection(),
-                    _ => const _About(),
-                  },
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      ],
+      detail: switch (_section) {
+        0 => const _General(),
+        1 => const _UnitsSection(),
+        2 => const _AudioSection(),
+        3 => const MapSettingsSection(),
+        4 => const VideoSettingsSection(),
+        5 => const ViewItemsSection(),
+        _ => const _About(),
+      },
     );
   }
 }
@@ -128,11 +101,123 @@ class _General extends ConsumerWidget {
             ),
           ),
         ),
+        if (ref.watch(orientationOptionProvider)) const _OrientationCard(),
+        const _UiScaleCard(),
         Text(
           'Drone setup (payloads, sprayer, navigation, battery, flight modes, parameters) is in the Vehicle space.',
           style: TextStyle(fontSize: 12, color: p.ink2),
         ),
       ],
+    );
+  }
+}
+
+/// Settings → General → Screen orientation (Android only).
+class _OrientationCard extends ConsumerWidget {
+  const _OrientationCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(screenOrientationProvider);
+    return SectionCard(
+      title: 'Screen orientation',
+      subtitle:
+          'Landscape is full screen with the map wide, as in other ground stations. '
+          'Portrait stacks the panels for one-handed use. Either way up is followed.',
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: SegmentedButton<ScreenOrientationMode>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(
+              value: ScreenOrientationMode.landscape,
+              icon: Icon(LucideIcons.rectangleHorizontal, size: 16),
+              label: Text('Landscape'),
+            ),
+            ButtonSegment(
+              value: ScreenOrientationMode.portrait,
+              icon: Icon(LucideIcons.rectangleVertical, size: 16),
+              label: Text('Portrait'),
+            ),
+          ],
+          selected: {mode},
+          onSelectionChanged: (v) => ref.read(screenOrientationProvider.notifier).set(v.single),
+        ),
+      ),
+    );
+  }
+}
+
+/// Settings → General → UI scale. Applied when the slider is released (the
+/// page rescales under the finger otherwise); − / + step by 5 %.
+class _UiScaleCard extends ConsumerStatefulWidget {
+  const _UiScaleCard();
+
+  @override
+  ConsumerState<_UiScaleCard> createState() => _UiScaleCardState();
+}
+
+class _UiScaleCardState extends ConsumerState<_UiScaleCard> {
+  double? _dragging;
+
+  @override
+  Widget build(BuildContext context) {
+    final applied = ref.watch(uiScaleProvider);
+    final ctl = ref.read(uiScaleProvider.notifier);
+    final value = _dragging ?? applied;
+    final p = context.alloy;
+    return SectionCard(
+      title: 'UI scale',
+      subtitle: 'Size of panels, text and icons. Smaller shows more of the map; the map itself keeps its size.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(LucideIcons.minus, size: 18),
+                tooltip: 'Smaller',
+                onPressed: applied <= UiScaleController.min ? null : () => ctl.set(applied - UiScaleController.step),
+              ),
+              Expanded(
+                child: Slider(
+                  value: value,
+                  min: UiScaleController.min,
+                  max: UiScaleController.max,
+                  divisions: ((UiScaleController.max - UiScaleController.min) / UiScaleController.step).round(),
+                  label: '${(value * 100).round()} %',
+                  onChanged: (v) => setState(() => _dragging = v),
+                  onChangeEnd: (v) {
+                    setState(() => _dragging = null);
+                    ctl.set(v);
+                  },
+                ),
+              ),
+              IconButton(
+                icon: const Icon(LucideIcons.plus, size: 18),
+                tooltip: 'Larger',
+                onPressed: applied >= UiScaleController.max ? null : () => ctl.set(applied + UiScaleController.step),
+              ),
+              SizedBox(
+                width: 52,
+                child: Text('${(value * 100).round()} %', textAlign: TextAlign.end, style: AlloyText.mono(13)),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: (applied - UiScaleController.platformDefault).abs() < 0.001
+                  ? null
+                  : () => ctl.set(UiScaleController.platformDefault),
+              child: Text(
+                'Reset to ${(UiScaleController.platformDefault * 100).round()} %',
+                style: TextStyle(color: p.accentInk),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -315,40 +400,58 @@ class _UnitSelectorTile<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Theme.of(context).extension<AlloyPalette>() ?? AlloyPalette.silver;
+    // On a phone the dropdown goes under its label, full width.
+    final compact = context.isCompact;
+    final texts = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 2),
+        Text(description, style: TextStyle(fontSize: 11, color: p.ink2)),
+      ],
+    );
+    final dropdown = DropdownButton<T>(
+      value: value,
+      isExpanded: compact,
+      underline: const SizedBox(),
+      borderRadius: BorderRadius.circular(Alloy.radiusControl),
+      items: [
+        for (final (val, text) in items)
+          DropdownMenuItem(
+            value: val,
+            child: Text(text, style: const TextStyle(fontSize: 13), overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: (v) {
+        if (v != null) onChanged(v);
+      },
+    );
+    final icon = Icon(this.icon, size: 20, color: p.ink2);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: p.ink2),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: compact
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                const SizedBox(height: 2),
-                Text(description, style: TextStyle(fontSize: 11, color: p.ink2)),
+                Row(
+                  spacing: 14,
+                  children: [
+                    icon,
+                    Expanded(child: texts),
+                  ],
+                ),
+                Padding(padding: const EdgeInsets.only(left: 34), child: dropdown),
+              ],
+            )
+          : Row(
+              children: [
+                icon,
+                const SizedBox(width: 14),
+                Expanded(child: texts),
+                const SizedBox(width: 16),
+                dropdown,
               ],
             ),
-          ),
-          const SizedBox(width: 16),
-          DropdownButton<T>(
-            value: value,
-            underline: const SizedBox(),
-            borderRadius: BorderRadius.circular(Alloy.radiusControl),
-            items: [
-              for (final (val, text) in items)
-                DropdownMenuItem(
-                  value: val,
-                  child: Text(text, style: const TextStyle(fontSize: 13)),
-                ),
-            ],
-            onChanged: (v) {
-              if (v != null) onChanged(v);
-            },
-          ),
-        ],
-      ),
     );
   }
 }
@@ -536,6 +639,8 @@ class _ViewItemsSectionState extends ConsumerState<ViewItemsSection> {
     final ctrl = ref.read(viewItemSettingsProvider.notifier);
     final p = Theme.of(context).extension<AlloyPalette>() ?? AlloyPalette.silver;
     final currentCustomIcon = settings.customVehicleIcons[_selectedVehicleType];
+    // Slider labels: a narrower column on a phone (they may wrap to two lines).
+    final labelWidth = context.isCompact ? 110.0 : 170.0;
 
     if (_pathController.text != (currentCustomIcon ?? '') && !_pathController.value.isComposingRangeValid) {
       _pathController.text = currentCustomIcon ?? '';
@@ -562,7 +667,7 @@ class _ViewItemsSectionState extends ConsumerState<ViewItemsSection> {
                   Icon(LucideIcons.navigation, size: 18, color: p.ink2),
                   const SizedBox(width: 10),
                   SizedBox(
-                    width: 170,
+                    width: labelWidth,
                     child: Text(
                       'Drone Icon Size',
                       style: TextStyle(fontSize: 13, color: p.ink, fontWeight: FontWeight.w500),
@@ -571,7 +676,10 @@ class _ViewItemsSectionState extends ConsumerState<ViewItemsSection> {
                   Expanded(
                     child: Slider(
                       key: const Key('drone_icon_size_slider'),
-                      value: settings.droneIconSize.clamp(ViewItemSettings.minDroneIconSize, ViewItemSettings.maxDroneIconSize),
+                      value: settings.droneIconSize.clamp(
+                        ViewItemSettings.minDroneIconSize,
+                        ViewItemSettings.maxDroneIconSize,
+                      ),
                       min: ViewItemSettings.minDroneIconSize,
                       max: ViewItemSettings.maxDroneIconSize,
                       divisions: 96,
@@ -579,10 +687,7 @@ class _ViewItemsSectionState extends ConsumerState<ViewItemsSection> {
                       onChanged: (v) => ctrl.setDroneIconSize(v.roundToDouble()),
                     ),
                   ),
-                  SizedBox(
-                    width: 56,
-                    child: Text('${settings.droneIconSize.round()} px', style: AlloyText.mono(12)),
-                  ),
+                  SizedBox(width: 56, child: Text('${settings.droneIconSize.round()} px', style: AlloyText.mono(12))),
                 ],
               ),
               const Divider(height: 20),
@@ -592,7 +697,7 @@ class _ViewItemsSectionState extends ConsumerState<ViewItemsSection> {
                   Icon(LucideIcons.route, size: 18, color: p.ink2),
                   const SizedBox(width: 10),
                   SizedBox(
-                    width: 170,
+                    width: labelWidth,
                     child: Text(
                       'Flight Plan Path Size',
                       style: TextStyle(fontSize: 13, color: p.ink, fontWeight: FontWeight.w500),
@@ -622,7 +727,7 @@ class _ViewItemsSectionState extends ConsumerState<ViewItemsSection> {
                   Icon(LucideIcons.activity, size: 18, color: p.ink2),
                   const SizedBox(width: 10),
                   SizedBox(
-                    width: 170,
+                    width: labelWidth,
                     child: Text(
                       'Vehicle Trail Line Size',
                       style: TextStyle(fontSize: 13, color: p.ink, fontWeight: FontWeight.w500),
@@ -656,27 +761,28 @@ class _ViewItemsSectionState extends ConsumerState<ViewItemsSection> {
             children: [
               Row(
                 children: [
-                  Text('Vehicle Type: ', style: TextStyle(fontSize: 13, color: p.ink, fontWeight: FontWeight.w500)),
+                  Text(
+                    'Vehicle Type: ',
+                    style: TextStyle(fontSize: 13, color: p.ink, fontWeight: FontWeight.w500),
+                  ),
                   const SizedBox(width: 12),
-                  DropdownButton<int>(
-                    key: const Key('vehicle_type_dropdown'),
-                    value: _selectedVehicleType,
-                    items: defaultVehicleTypes
-                        .map(
-                          (info) => DropdownMenuItem<int>(
-                            value: info.type,
-                            child: Text(info.label),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) {
-                        setState(() {
-                          _selectedVehicleType = v;
-                          _pathController.text = settings.customVehicleIcons[v] ?? '';
-                        });
-                      }
-                    },
+                  Flexible(
+                    child: DropdownButton<int>(
+                      key: const Key('vehicle_type_dropdown'),
+                      isExpanded: true,
+                      value: _selectedVehicleType,
+                      items: defaultVehicleTypes
+                          .map((info) => DropdownMenuItem<int>(value: info.type, child: Text(info.label)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setState(() {
+                            _selectedVehicleType = v;
+                            _pathController.text = settings.customVehicleIcons[v] ?? '';
+                          });
+                        }
+                      },
+                    ),
                   ),
                 ],
               ),

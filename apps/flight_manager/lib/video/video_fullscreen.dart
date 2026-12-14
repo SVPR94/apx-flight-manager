@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../design/tokens.dart';
+import '../state/screen_orientation.dart';
 import 'video_manager.dart';
 import 'video_widgets.dart';
 
@@ -82,7 +83,10 @@ class _VideoFullscreenPageState extends ConsumerState<VideoFullscreenPage> {
   Future<void> _exitNative() async {
     if (!_nativeChanged) return;
     try {
-      if (Platform.isAndroid || Platform.isIOS) {
+      if (Platform.isAndroid) {
+        // Back to the app's own mode: landscape full screen or portrait with bars.
+        await applySystemUi(ref.read(screenOrientationProvider));
+      } else if (Platform.isIOS) {
         await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
       } else {
         await _channel.invokeMethod('Utils.ExitNativeFullscreen');

@@ -12,6 +12,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../design/components.dart';
 import '../design/fields.dart';
+import '../design/layout.dart';
 import '../design/tokens.dart';
 import '../map/map_dialogs.dart';
 import '../plan/plan_panel.dart';
@@ -170,7 +171,6 @@ class _VehicleViewState extends ConsumerState<VehicleView> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.alloy;
     final pages = <(String, IconData)>[
       ('Overview', LucideIcons.gauge),
       ('Payloads', LucideIcons.plug),
@@ -181,66 +181,24 @@ class _VehicleViewState extends ConsumerState<VehicleView> {
       ('Developer diagnostics', LucideIcons.code),
       ('All parameters', LucideIcons.list),
     ];
-    return ColoredBox(
-      color: p.plate,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 230,
-            child: Material(
-              color: p.plate,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 24, 12, 12),
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(12, 0, 12, 14),
-                    child: Text('Vehicle', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
-                  ),
-                  for (final (i, (label, icon)) in pages.indexed)
-                    ListTile(
-                      dense: true,
-                      selected: _section == i,
-                      selectedTileColor: p.accentBg,
-                      selectedColor: p.accentInk,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Alloy.radiusControl)),
-                      leading: Icon(icon, size: 18),
-                      title: Text(label),
-                      onTap: () => setState(() => _section = i),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          VerticalDivider(width: 1, color: p.hairline),
-          Expanded(
-            child: Material(
-              color: p.plate,
-              // All parameters scrolls itself so its long list can be lazy.
-              child: _section == pages.length - 1
-                  ? const _AllParams()
-                  : ListView(
-                      padding: const EdgeInsets.all(24),
-                      children: [
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 860),
-                          child: switch (_section) {
-                            0 => const _Overview(),
-                            1 => const _PayloadsPage(),
-                            2 => const SensorCalibrationPage(),
-                            3 => const FailsafePage(),
-                            final i when i - 4 < vehicleSections.length => _ParamsSection(vehicleSections[i - 4]),
-                            final i when i == pages.length - 3 => const _FlightModes(),
-                            final i when i == pages.length - 2 => const DeveloperSection(),
-                            _ => const _AllParams(),
-                          },
-                        ),
-                      ],
-                    ),
-            ),
-          ),
-        ],
-      ),
+    final last = pages.length - 1;
+    return MasterDetail(
+      title: 'Vehicle',
+      sections: [for (final (label, icon) in pages) (icon, label)],
+      selected: _section,
+      onSelect: (i) => setState(() => _section = i),
+      // All parameters scrolls itself so its long list can be lazy.
+      detailScrolls: _section == last,
+      detail: switch (_section) {
+        0 => const _Overview(),
+        1 => const _PayloadsPage(),
+        2 => const SensorCalibrationPage(),
+        3 => const FailsafePage(),
+        final i when i - 4 < vehicleSections.length => _ParamsSection(vehicleSections[i - 4]),
+        final i when i == pages.length - 3 => const _FlightModes(),
+        final i when i == pages.length - 2 => const DeveloperSection(),
+        _ => const _AllParams(),
+      },
     );
   }
 }
@@ -1194,9 +1152,9 @@ class _PayloadCard extends ConsumerWidget {
                   },
                 ),
               ),
-              SizedBox(
-                width: 200,
-                child: ChoiceField<PayloadKind>(
+              // Fixed beside the name on a wide screen; sharing the row on a phone.
+              () {
+                final type = ChoiceField<PayloadKind>(
                   label: 'Type',
                   value: pl.kind,
                   options: const {
@@ -1206,8 +1164,9 @@ class _PayloadCard extends ConsumerWidget {
                     PayloadKind.gimbal: 'Gimbal tilt',
                   },
                   onChanged: (k) => put(pl.copyWith(kind: k)),
-                ),
-              ),
+                );
+                return context.isCompact ? Expanded(child: type) : SizedBox(width: 200, child: type);
+              }(),
               IconButton(
                 tooltip: 'Remove',
                 icon: const Icon(LucideIcons.trash2, size: 18),
