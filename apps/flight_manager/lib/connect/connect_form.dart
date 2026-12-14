@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Savita Pawar <savitapawar0402@gmail.com>
 // Author: Savita Pawar (SVPR94)
 // Created: 2026
+import 'dart:io';
+
 import 'package:apx_link/apx_link.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../design/components.dart';
 import '../design/tokens.dart';
 import '../state/connection.dart';
+import '../state/serial_ports.dart';
 import '../state/storage.dart';
 
 enum _Kind { tcp, udpListen, udpTarget, serial }
@@ -95,7 +98,7 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
   Future<void> _scanSerialPorts() async {
     setState(() => _scanningPorts = true);
     try {
-      final ports = await const PosixSerialPortEnumerator().list();
+      final ports = await platformSerialEnumerator().list();
       if (!mounted) return;
       setState(() {
         _discoveredPorts = ports;
@@ -195,7 +198,10 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
       _Kind.tcp => 'APX SITL and companion computers serve TCP 5760–5763.',
       _Kind.udpListen => 'Receives a vehicle that streams to this machine (APX SITL sends to 14550).',
       _Kind.udpTarget => 'Sends to a remote APX on port 14551 so it starts streaming back.',
-      _Kind.serial => 'Connects to APX USB CDC flight controller or telemetry radio (e.g. SiK 57600).',
+      _Kind.serial => Platform.isAndroid
+          ? 'USB-OTG: APX flight controller (USB CDC) or a telemetry radio (FTDI, CP210x, CH34x; SiK 57600). '
+                'Android asks for USB access on the first connect.'
+          : 'Connects to APX USB CDC flight controller or telemetry radio (e.g. SiK 57600).',
     };
 
     return Column(
@@ -207,16 +213,25 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
           spacing: 10,
           children: [
             Icon(LucideIcons.plug, color: p.accentInk),
-            const Text('Connect to a vehicle', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            const Flexible(
+              child: Text('Connect to a vehicle', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            ),
           ],
         ),
         SegmentedButton<_Kind>(
           showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: _Kind.tcp, label: Text('TCP')),
-            ButtonSegment(value: _Kind.udpListen, label: Text('UDP listen')),
-            ButtonSegment(value: _Kind.udpTarget, label: Text('UDP host')),
-            ButtonSegment(value: _Kind.serial, label: Text('Serial')),
+          // One line each, shrunk to fit on a narrow phone rather than broken mid-word.
+          segments: [
+            for (final (k, label) in const [
+              (_Kind.tcp, 'TCP'),
+              (_Kind.udpListen, 'UDP listen'),
+              (_Kind.udpTarget, 'UDP host'),
+              (_Kind.serial, 'Serial'),
+            ])
+              ButtonSegment(
+                value: k,
+                label: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, softWrap: false)),
+              ),
           ],
           selected: {_kind},
           onSelectionChanged: (v) => setState(() {
@@ -236,8 +251,8 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
                 child: TextField(
                   controller: _serialPort,
                   decoration: InputDecoration(
-                    labelText: 'Serial Port',
-                    hintText: '/dev/ttyACM0',
+                    labelText: Platform.isAndroid ? 'USB device' : 'Serial Port',
+                    hintText: Platform.isAndroid ? 'Plug in via USB-OTG, then rescan' : '/dev/ttyACM0',
                     suffixIcon: IconButton(
                       icon: _scanningPorts
                           ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
@@ -273,8 +288,12 @@ class _ConnectFormState extends ConsumerState<ConnectForm> {
                 Text('Detected:', style: TextStyle(fontSize: 11, color: p.ink2)),
                 for (final info in _discoveredPorts)
                   ActionChip(
-                    label: Text(info.name, style: const TextStyle(fontSize: 11)),
-                    tooltip: info.description,
+                    // A USB device path means nothing to a user; Android shows the product.
+                    label: Text(
+                      Platform.isAndroid && info.description.isNotEmpty ? info.description : info.name,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    tooltip: Platform.isAndroid ? info.name : info.description,
                     onPressed: () => setState(() => _serialPort.text = info.name),
                   ),
               ],

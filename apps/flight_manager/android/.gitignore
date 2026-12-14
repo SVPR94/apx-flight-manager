@@ -12,3 +12,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Per-checkout ids written by the Android CLI / Gradle tooling
+.uuid

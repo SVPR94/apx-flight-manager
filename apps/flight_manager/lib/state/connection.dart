@@ -9,6 +9,8 @@ import 'package:apx_link/apx_link.dart';
 import 'package:apx_vehicle/apx_vehicle.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'serial_ports.dart';
+
 /// How to reach a vehicle. Kept separate from the live [Link] so it can be
 /// shown, edited and saved.
 sealed class LinkConfig {
@@ -54,7 +56,7 @@ final class SerialConfig extends LinkConfig {
   final String port;
   final int baudRate;
   @override
-  Link build() => SerialLink(PosixSerialPortAdapter(), port, baudRate: baudRate, label: 'Serial');
+  Link build() => SerialLink(platformSerialAdapter(), port, baudRate: baudRate, label: 'Serial');
   @override
   String get title => 'Serial $port @ $baudRate';
 }

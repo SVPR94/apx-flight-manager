@@ -2,12 +2,14 @@
 // Copyright (c) 2026 Savita Pawar <savitapawar0402@gmail.com>
 // Author: Savita Pawar (SVPR94)
 // Created: 2026
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:apx_mission/apx_mission.dart';
 import 'package:apx_vehicle/apx_vehicle.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path_provider/path_provider.dart';
@@ -38,10 +40,19 @@ abstract final class PlanFileTypes {
   );
 }
 
-/// Saves [text] where the user chooses. Android/iOS have no save dialog in
-/// file_selector, so plans go to the app's documents folder ("APX Plans").
+/// Saves [text] where the user chooses. file_selector has no save dialog on
+/// Android, so Android uses the system document picker (MainActivity.kt,
+/// `apx/files`); iOS writes to the app's documents folder ("APX Plans").
+/// Returns the saved name or path, or null when cancelled.
 Future<String?> saveTextFile(BuildContext context, String suggestedName, String text, XTypeGroup type) async {
-  if (Platform.isAndroid || Platform.isIOS) {
+  if (Platform.isAndroid) {
+    return const MethodChannel('apx/files').invokeMethod<String>('saveAs', {
+      'name': suggestedName,
+      'mime': const {'apxplan', 'plan'}.contains(type.extensions!.first) ? 'application/json' : 'text/plain',
+      'bytes': Uint8List.fromList(utf8.encode(text)),
+    });
+  }
+  if (Platform.isIOS) {
     final dir = Directory('${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}APX Plans')
       ..createSync(recursive: true);
     final f = File('${dir.path}${Platform.pathSeparator}$suggestedName')..writeAsStringSync(text);
@@ -58,8 +69,11 @@ Future<String?> saveTextFile(BuildContext context, String suggestedName, String 
 
 /// The mission list, editors, summary and vehicle transfer.
 class PlanPanel extends ConsumerStatefulWidget {
-  const PlanPanel({super.key, required this.onZoomTo});
+  const PlanPanel({super.key, required this.onZoomTo, this.width = 400});
   final void Function(MissionElement? e) onZoomTo;
+
+  /// 400 beside the map; the full width of a phone (double.infinity).
+  final double width;
 
   @override
   ConsumerState<PlanPanel> createState() => _PlanPanelState();
@@ -233,7 +247,7 @@ class _PlanPanelState extends ConsumerState<PlanPanel> {
       child: Material(
         type: MaterialType.transparency,
         child: SizedBox(
-          width: 400,
+          width: widget.width,
           child: Column(
             children: [
               // Header: name and file actions.

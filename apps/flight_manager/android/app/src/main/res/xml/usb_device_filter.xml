@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- USB devices that open APX Flight Manager when plugged in (USB_DEVICE_ATTACHED).
+     The serial bridge itself accepts anything usb-serial-for-android can drive. -->
+<resources>
+    <!-- CDC-ACM: APX flight controllers (USB CDC), most autopilots and SiK radios with native USB -->
+    <usb-device class="2"/>
+    <!-- FTDI (FT232R/FT231X: RFD900, many telemetry radios) -->
+    <usb-device vendor-id="1027"/>
+    <!-- Silicon Labs CP210x (SiK 3DR/Holybro radios) -->
+    <usb-device vendor-id="4292"/>
+    <!-- WCH CH34x USB-UART adapters -->
+    <usb-device vendor-id="6790"/>
+    <!-- Prolific PL2303 -->
+    <usb-device vendor-id="1659"/>
+</resources>

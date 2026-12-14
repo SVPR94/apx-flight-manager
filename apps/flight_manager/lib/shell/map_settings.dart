@@ -75,11 +75,14 @@ class MapSettingsSection extends ConsumerWidget {
                     icon: LucideIcons.database,
                     onPressed: () => _addLocal(context, ref, mbtiles: true),
                   ),
-                  AlloyButton(
-                    label: 'Add tile folder…',
-                    icon: LucideIcons.folderOpen,
-                    onPressed: () => _addLocal(context, ref, mbtiles: false),
-                  ),
+                  // Android's folder picker returns a content:// tree, not a path the
+                  // tile reader can open; use an MBTiles file there (docs/ANDROID.md).
+                  if (!Platform.isAndroid)
+                    AlloyButton(
+                      label: 'Add tile folder…',
+                      icon: LucideIcons.folderOpen,
+                      onPressed: () => _addLocal(context, ref, mbtiles: false),
+                    ),
                 ],
               ),
             ],
