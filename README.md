@@ -70,6 +70,11 @@ Windows 10/11 (x64): download `apx-flight-manager-<version>-windows-x64.zip` fro
 `apx_flight_manager.exe`. Nothing else to install; the Visual C++ runtime is included. Check the
 download against the `.sha256` file next to it.
 
+Android 14+ (arm64, **beta**): download `apx-flight-manager-<version>-android-arm64.apk` from the
+[Releases](https://github.com/SVPR94/apx-flight-manager/releases) page (marked *Pre-release*),
+open it on the phone and allow installing from that source. Not yet flight-tested: see
+[docs/ANDROID.md](docs/ANDROID.md) for what works and what is missing.
+
 ## Environment setup
 
 **Scripted setup** (pinned Flutter in `.tools/`, gitignored; each step is skipped when already done):
@@ -102,7 +107,7 @@ export PATH=$HOME/development/flutter/bin:$PATH   # add to ~/.bashrc
 |---|---|
 | Linux (Ubuntu 22.04+) | `sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libmpv-dev libepoxy-dev` |
 | Windows 10/11 | Visual Studio 2022 with *Desktop development with C++*, Git for Windows, and **Developer Mode** turned on |
-| Android | Android Studio (SDK + build tools), `ANDROID_HOME` set, `flutter doctor --android-licenses` |
+| Android | `tool/setup_android_env.sh` (JDK 21, minimal SDK + NDK, no Android Studio needed); Android 14+ arm64 only, see [docs/ANDROID.md](docs/ANDROID.md) |
 
 `libmpv-dev` is the video engine; the Linux build fails at CMake without it.
 
@@ -132,7 +137,7 @@ flutter run -d linux          # or: -d windows, or an Android device id from `fl
 # Release builds
 flutter build linux --release      # build/linux/x64/release/bundle/apx_flight_manager
 flutter build windows --release    # build\windows\x64\runner\Release\apx_flight_manager.exe
-flutter build apk --release        # build/app/outputs/flutter-apk/app-release.apk
+flutter build apk --release --target-platform android-arm64   # build/app/outputs/flutter-apk/app-release.apk
 ```
 
 Ship the whole `bundle` (Linux) or `Release` (Windows) folder. On Linux, add yourself to the
@@ -176,12 +181,36 @@ More on connecting, planning, vehicle setup and maps: [docs/USER_GUIDE.md](docs/
 | Topic | Document |
 |---|---|
 | Install and build on every platform | [docs/BUILD_AND_INSTALL.md](docs/BUILD_AND_INSTALL.md) |
+| Android: setup, feature status, missing functionality, native libraries | [docs/ANDROID.md](docs/ANDROID.md) |
 | Using the app: connect, Plan, Vehicle, maps and overlays | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
 | Video streaming, recording, codecs, troubleshooting | [docs/VIDEO.md](docs/VIDEO.md) |
 | Repository layout, tests, code generation, firmware workarounds | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
 | What the app supports for each APX capability | [docs/01_APX_CAPABILITY_MATRIX.md](docs/01_APX_CAPABILITY_MATRIX.md) |
 | Architecture | [docs/02_ARCHITECTURE.md](docs/02_ARCHITECTURE.md) |
 | UI concept | [docs/03_UI_CONCEPT.md](docs/03_UI_CONCEPT.md) |
+
+---
+
+## Android status
+
+Android 14+ phones and tablets (arm64; reference device Galaxy S24 Ultra). Everything in
+[Features](#features) works except:
+
+| Missing or limited on Android | Why / workaround |
+|---|---|
+| Tile folders as a map source | The folder picker gives a `content://` tree; use an MBTiles file |
+| Auto-found sidecar files (world files, Shapefile `.dbf`/`.prj`) | Multi-select the Shapefile parts or pick a `.zip`; place images by hand |
+| Link while the app is in the background | No foreground service yet; the screen stays on while the app is open |
+| Alert chimes | Linux only; Android speaks alerts without the chime |
+| Choosing a recording folder | Recordings go to the Gallery |
+| Bluetooth radios, SITL on the phone | Not implemented; run SITL on a PC and connect over Wi-Fi |
+
+Android runs full-screen landscape (either way up) by default, like other ground control apps;
+Settings → General → **Screen orientation** (Android only) switches to portrait, which uses a
+compact layout (bottom navigation, stacked Fly panels, Plan as a bottom sheet). Settings →
+General → **UI scale** shrinks or grows panels and text while the map keeps its size. USB-OTG serial (APX USB, SiK/RFD radios) is
+supported. Details and the per-feature table:
+[docs/ANDROID.md](docs/ANDROID.md).
 
 ---
 

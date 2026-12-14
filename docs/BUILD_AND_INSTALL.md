@@ -8,7 +8,7 @@ Per-platform prerequisites, run and release-build steps. Moved from the top-leve
 |---|---|
 | Linux (x64) | Primary development platform; release build verified (Ubuntu 22.04, Flutter 3.47.9) |
 | Windows 10/11 (x64) | Primary target; project configured, build on a Windows PC |
-| Android (tablet) | Target; project configured, needs the Android SDK |
+| Android 14+ (arm64 phones and tablets) | Beta; release APK verified on a Galaxy S24 Ultra (`tool/setup_android_env.sh`, see [ANDROID.md](ANDROID.md)) |
 | iOS (iPad/iPhone) | Target; project configured (`ios/`), needs a Mac with Xcode |
 | macOS | Optional; project configured, untested (no test hardware) |
 
@@ -151,23 +151,28 @@ flutter run -d <device-id>
 
 **Build**
 ```bash
-flutter build apk --release            # single APK, side‑loadable
+flutter build apk --release --target-platform android-arm64   # side‑loadable APK
 flutter build appbundle --release      # for Google Play
 ```
 Output: `build/app/outputs/flutter-apk/app-release.apk` (APK) and
 `build/app/outputs/bundle/release/app-release.aab` (bundle).
 
-> Release builds are currently signed with the debug key (Flutter's default). Set up a
-> release keystore before distributing: https://docs.flutter.dev/deployment/android#sign-the-app
+> Release builds are signed with the key named in `android/key.properties`
+> (`tool/android/make_release_key.sh` creates it, outside git), or with the debug key when that
+> file is missing. `tool/android/package_android.sh` builds the signed APK for a GitHub release:
+> see [ANDROID.md](ANDROID.md) section 2.
 
 The app requests the `INTERNET` permission for UDP/TCP vehicle links and video. USB‑OTG serial
-support for Android comes with the serial connection work.
+(APX USB CDC, FTDI, CP210x, CH34x, PL2303) uses `usb-serial-for-android`, vendored from source;
+Android asks for USB access on the first connect.
+
+**Android 14+ only, arm64 only.** `tool/setup_android_env.sh` sets up JDK 21 and a minimal SDK/NDK
+without Android Studio. Feature status and what is missing on Android: [ANDROID.md](ANDROID.md).
 
 **Video**: the build downloads libmpv for each ABI (`libmpv-android-video-build` v1.1.7) from
 GitHub on the first build; each ABI adds roughly 25–30 MB to a universal APK — use
 `flutter build apk --split-per-abi` (or an app bundle) to ship one ABI per device.
-`WRITE_EXTERNAL_STORAGE` (max SDK 29) is declared only for copying recordings to the gallery
-on Android 9/10; Android 11+ needs no storage permission.
+Saving recordings to the gallery needs no storage permission on Android 14+.
 
 ---
 
