@@ -30,8 +30,8 @@ final appearanceProvider = NotifierProvider<AppearanceController, AlloyPalette>(
 final class UiScaleController extends Notifier<double> {
   static const min = 0.6, max = 1.4, step = 0.05;
 
-  /// The starting scale: 85 % on Android (phones and tablets alike), 100 % elsewhere.
-  static double get platformDefault => Platform.isAndroid ? 0.85 : 1.0;
+  /// The starting scale: 60 % on Android (phones and tablets alike), 100 % elsewhere.
+  static double get platformDefault => Platform.isAndroid ? 0.6 : 1.0;
 
   @override
   double build() {

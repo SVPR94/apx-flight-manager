@@ -415,7 +415,7 @@ class _FlyViewState extends ConsumerState<FlyView> with SingleTickerProviderStat
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.bottomLeft,
-                            child: CockpitCluster(s: s, motion: _motion),
+                            child: CockpitCluster(s: s, motion: _motion, dense: compact || short),
                           ),
                         if (s.customMode == 3 && s.missionTotal > 0)
                           MissionProgress(s: s, mission: session.vehicleMission),

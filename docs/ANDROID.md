@@ -125,13 +125,22 @@ asks for `sensorLandscape`, so there is no portrait flash at launch. Settings �
 saved and applied at start-up and after full-screen video (`lib/state/screen_orientation.dart`).
 The option is shown on Android only: Linux and Windows windows are resized, not rotated.
 
-**Landscape phone** (wide but under 560 logical px high: 832×384 dp at 100 %, 979×452 dp at the
-85 % default): the side dock is kept but tighter (48 dp items, no link badge); on Fly the map tools
-run down the left beside the dock, with layers/fence panels opening to their right, actions at the
-bottom right and the instruments bottom left (shrunk if they would not fit); on Plan the two tool
-groups sit side by side. Everything else uses the tablet/desktop layout.
+**Phone or not** is decided by the screen's own size as well as the laid-out size
+(`lib/design/layout.dart`): a screen under 600 dp wide is compact, a wide one under 560 dp high is
+"short". So an S24 Ultra keeps its phone layout at any UI scale, although at 60 % the app is laid
+out in 1387×640 px, more than many tablets.
 
-**Compact layout** (portrait option; `lib/design/layout.dart`, below 600 logical px wide, after the UI scale):
+**Landscape phone** (short): the side dock is kept but tighter (48 dp items, no link badge); on Fly
+the map tools run down the left beside the dock, with layers/fence panels opening to their right,
+actions at the bottom right and the instruments bottom left; on Plan the two tool groups sit side
+by side and the panel is 340 px wide. Everything else uses the tablet/desktop layout.
+
+**Instruments on a phone** (landscape or portrait) use a dense size, about half the area: a 140 px
+dial instead of 200, 140 px tapes, thinner strokes and tighter padding. Labels, tick numbers and
+the N/E/S/W letters keep their size (the sphere shrinks to leave the letters room); the speed and
+altitude readouts drop from 17 to 15 px and shrink further only if a long value would not fit.
+
+**Compact layout** (portrait option):
 
 | Space | Phone (compact) | Tablet / desktop |
 |---|---|---|
@@ -145,11 +154,13 @@ groups sit side by side. Everything else uses the tablet/desktop layout.
 slider). The app is laid out in `screen ÷ scale` logical pixels and drawn scaled, so below 100 %
 panels, text, icons and touch targets shrink and more of the map shows. Map tiles are
 counter-scaled (`tileDimension = 256 ÷ scale`), so roads and labels keep their size. Android
-starts at **85 %** (an S24 Ultra is then 452 dp wide instead of 384); other platforms at 100 %.
+starts at **60 %**, the smallest step (an S24 Ultra in landscape is then laid out in 1387×640 px
+instead of 832×384); other platforms at 100 %. Raise it in Settings if text is too small.
 
 `test/compact_layout_test.dart` lays out every space and every Settings/Vehicle section on an
 S24 Ultra-sized screen with the app's real fonts, and fails on any overflow: landscape
-(832×384 dp) at 100 % and 85 %, portrait (384×832 dp) at 100 % and 120 %. It also checks that the
+(832×384 dp) at 100 %, 85 % and 60 %, portrait (384×832 dp) at 60 %, 100 % and 120 %. It also
+checks that a phone stays a phone at 60 % and that the
 orientation option shows only where `orientationOptionProvider` is true (Android).
 
 ---

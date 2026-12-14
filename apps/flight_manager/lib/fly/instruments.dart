@@ -51,6 +51,8 @@ class _AdiPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.width / 200;
     final c = size.center(Offset.zero);
+    final letterR = 82 * s - 1 - _letter * 0.6;
+    final r = math.min(66 * s, letterR - _letter * 0.6 - 1);
     canvas.drawCircle(c, 96 * s, Paint()..color = p.inset);
 
     // Heading card: rotate so the current heading sits under the top index.
@@ -67,9 +69,11 @@ class _AdiPainter extends CustomPainter {
       tick.strokeWidth = (major ? 2.0 : 1.2) * s;
       canvas.drawLine(dir * (major ? 82 : 85) * s, dir * 91 * s, tick);
     }
+    // Letters stay 11 px at any size: on a small dial the sphere shrinks to
+    // leave them room inside the ticks instead.
     for (final (label, deg) in [('N', 0), ('E', 90), ('S', 180), ('W', 270)]) {
       final a = deg * math.pi / 180;
-      _text(canvas, label, Offset(math.sin(a), -math.cos(a)) * 73 * s, 11 * s, deg == 0 ? p.ink : p.ink2, rotate: a);
+      _text(canvas, label, Offset(math.sin(a), -math.cos(a)) * letterR, _letter, deg == 0 ? p.ink : p.ink2, rotate: a);
     }
     if (windFrom != null && !windFrom!.isNaN) {
       final a = windFrom! * math.pi / 180;
@@ -103,7 +107,6 @@ class _AdiPainter extends CustomPainter {
     );
 
     // Sphere.
-    final r = 66 * s;
     canvas.save();
     canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
     canvas.translate(c.dx, c.dy);
@@ -178,6 +181,8 @@ class _AdiPainter extends CustomPainter {
     canvas.drawCircle(c, 3.5 * s, Paint()..color = AlloyPalette.instrumentYellow);
   }
 
+  static const _letter = 11.0;
+
   void _text(Canvas canvas, String t, Offset at, double size, Color color, {double rotate = 0}) {
     final tp = TextPainter(
       text: TextSpan(
@@ -210,7 +215,11 @@ class Tape extends StatelessWidget {
     this.height = 196,
     this.trend,
     this.minValue,
+    this.readoutSize = 17,
   });
+
+  /// Font size of the centred value (the box follows it).
+  final double readoutSize;
 
   /// Lowest value worth a tick (0 for ground speed).
   final double? minValue;
@@ -233,7 +242,7 @@ class Tape extends StatelessWidget {
     return Container(
       width: width,
       height: height,
-      decoration: BoxDecoration(color: p.inset, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: p.inset, borderRadius: BorderRadius.circular(width < 70 ? 10 : 14)),
       child: Stack(
         children: [
           Positioned.fill(child: CustomPaint(painter: _TapePainter(v, step, p, trend, minValue))),
@@ -241,16 +250,27 @@ class Tape extends StatelessWidget {
             top: 6,
             left: 0,
             right: 0,
-            child: Text(title, textAlign: TextAlign.center, style: AlloyText.label(p.ink2).copyWith(fontSize: 10)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(title, style: AlloyText.label(p.ink2).copyWith(fontSize: 10)),
+            ),
           ),
           Align(
             alignment: Alignment.center,
             child: Container(
               margin: EdgeInsets.only(left: 4, right: trend == null ? 4 : 14),
-              height: 32,
+              height: readoutSize + 15,
+              padding: const EdgeInsets.symmetric(horizontal: 3),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: p.ink, borderRadius: BorderRadius.circular(9)),
-              child: Text(value.isNaN ? '—' : v.toStringAsFixed(decimals), style: AlloyText.mono(17, color: p.onInk)),
+              decoration: BoxDecoration(color: p.ink, borderRadius: BorderRadius.circular(readoutSize * 0.53)),
+              // Long values (1250.0 ft) shrink rather than spill out of the box.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value.isNaN ? '—' : v.toStringAsFixed(decimals),
+                  style: AlloyText.mono(readoutSize, color: p.onInk),
+                ),
+              ),
             ),
           ),
         ],
@@ -349,10 +369,8 @@ class VehicleGlyph extends ConsumerWidget {
     }
 
     final palette = Theme.of(context).extension<AlloyPalette>() ?? AlloyPalette.silver;
-    Widget fallback(BuildContext context) => CustomPaint(
-      size: Size.square(size),
-      painter: _GlyphPainter(effectiveArms, palette),
-    );
+    Widget fallback(BuildContext context) =>
+        CustomPaint(size: Size.square(size), painter: _GlyphPainter(effectiveArms, palette));
 
     Widget glyph;
     final file = (resolvedPath != null && resolvedPath.isNotEmpty) ? File(resolvedPath) : null;
@@ -370,11 +388,7 @@ class VehicleGlyph extends ConsumerWidget {
 
     return Transform.rotate(
       angle: headingDeg * math.pi / 180,
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: glyph,
-      ),
+      child: SizedBox(width: size, height: size, child: glyph),
     );
   }
 }

@@ -7,21 +7,27 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'tokens.dart';
 
-/// Below this width (logical pixels, after the UI scale) the app uses its
-/// compact layout: bottom navigation, stacked Fly panels, Plan as a bottom
-/// sheet, list → detail for Vehicle and Settings. A phone in portrait.
+/// Below this width the app uses its compact layout: bottom navigation,
+/// stacked Fly panels, Plan as a bottom sheet, list → detail for Vehicle and
+/// Settings. A phone in portrait.
 const compactWidth = 600.0;
 
-/// Below this height (logical pixels, after the UI scale) a wide layout is
-/// "short": a phone in landscape. The dock tightens, the Fly view moves its
-/// map tools to the left edge, and the Plan tools sit side by side.
+/// Below this height a wide layout is "short": a phone in landscape. The dock
+/// tightens, the Fly view moves its map tools to the left edge, the Plan tools
+/// sit side by side and the instruments use their dense size.
 const shortHeight = 560.0;
 
+/// Both limits apply to the laid-out size (after the UI scale) and to the
+/// screen's own size (before it): a phone keeps its phone layout when the UI
+/// scale makes it look as big as a tablet, and a small window still gets the
+/// compact layout when a large UI scale squeezes it.
 extension CompactLayout on BuildContext {
-  bool get isCompact => MediaQuery.sizeOf(this).width < compactWidth;
+  Size get _screen => MediaQuery.sizeOf(this) * UiScale.of(this);
+
+  bool get isCompact => MediaQuery.sizeOf(this).width < compactWidth || _screen.width < compactWidth;
 
   /// Wide but short: a phone held in landscape.
-  bool get isShort => !isCompact && MediaQuery.sizeOf(this).height < shortHeight;
+  bool get isShort => !isCompact && (MediaQuery.sizeOf(this).height < shortHeight || _screen.height < shortHeight);
 }
 
 /// Scales the whole UI by [scale] (Settings → General → UI scale).
@@ -29,8 +35,8 @@ extension CompactLayout on BuildContext {
 /// The app is laid out in a box of `screen / scale` logical pixels and drawn
 /// scaled to the screen, so below 1 everything (text, icons, panels, touch
 /// targets) gets smaller and more of the map shows; above 1 it grows.
-/// MediaQuery is adjusted to match, so safe areas, the keyboard inset and
-/// `isCompact` see the scaled size. Map tiles read [UiScale.of] to stay at
+/// MediaQuery is adjusted to match, so safe areas and the keyboard inset see
+/// the scaled size. Map tiles read [UiScale.of] to stay at
 /// their physical size, so the map itself does not shrink with the panels.
 class UiScaleBox extends StatelessWidget {
   const UiScaleBox({super.key, required this.scale, required this.child});

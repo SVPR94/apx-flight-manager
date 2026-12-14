@@ -97,7 +97,7 @@ void main() {
     expect(find.text('Exit'), findsOneWidget);
   });
 
-  for (final scale in const [1.0, 1.2]) {
+  for (final scale in const [0.6, 1.0, 1.2]) {
     testWidgets('Phone at ${(scale * 100).round()} %: every Settings and Vehicle section lays out without overflow', (
       tester,
     ) async {
@@ -150,8 +150,10 @@ void main() {
     expect(container.read(uiScaleProvider), UiScaleController.min);
   });
 
-  // 1.0 → 832×384 logical; 0.85 (the Android default) → 979×452.
-  for (final scale in const [1.0, 0.85]) {
+  // 1.0 → 832×384 logical; 0.85 → 979×452; 0.6 (the Android default) →
+  // 1387×640, taller than the short limit but still a phone: the screen's own
+  // size keeps the phone layout.
+  for (final scale in const [1.0, 0.85, 0.6]) {
     testWidgets('Landscape phone at ${(scale * 100).round()} %: side dock, every space and section lays out', (
       tester,
     ) async {
@@ -162,6 +164,7 @@ void main() {
 
       // Short but wide: the side dock, as on a desktop, with Exit in it.
       expect(tester.getCenter(find.text('Fly').last).dx, lessThan(80));
+      expect(tester.element(find.text('Fly').last).isShort, isTrue, reason: 'still a landscape phone');
       expect(find.text('Exit'), findsOneWidget);
 
       for (final space in const ['Fly', 'Plan', 'Vehicle', 'Link', 'Settings']) {

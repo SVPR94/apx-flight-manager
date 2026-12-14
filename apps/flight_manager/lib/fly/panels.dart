@@ -19,16 +19,24 @@ import 'motion.dart';
 
 /// Speed tape · attitude sphere · altitude tape. Moving parts follow
 /// [motion] every frame; wind (slow) comes from the snapshot [s].
+///
+/// [dense] is the phone size (about half the area): smaller dial and tapes,
+/// thinner strokes, the same label sizes and slightly smaller readouts.
 class CockpitCluster extends ConsumerWidget {
-  const CockpitCluster({super.key, required this.s, required this.motion});
+  const CockpitCluster({super.key, required this.s, required this.motion, this.dense = false});
   final VehicleSnapshot s;
   final FlightMotion motion;
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.alloy;
     final units = ref.watch(unitsProvider);
+    final dial = dense ? 140.0 : 200.0;
+    final tapeHeight = dense ? 140.0 : 196.0;
+    final readout = dense ? 15.0 : 17.0;
     return Glass(
+      padding: EdgeInsets.all(dense ? 8 : 14),
       child: RepaintBoundary(
         child: ListenableBuilder(
           listenable: motion,
@@ -42,62 +50,62 @@ class CockpitCluster extends ConsumerWidget {
             final displayAlt = units.convertAltitude(motion.altRel);
             final displayClimb = units.convertAltitude(motion.climbRate);
 
-            return SizedBox(
-              width: 370,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 10,
-                children: [
-                  Tape(
-                    title: 'GS ${units.speed.symbol}',
-                    value: displayGs,
-                    step: units.speed == SpeedUnit.metersPerSecond ? 2 : 5,
-                    minValue: 0,
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: dense ? 6 : 10,
+              children: [
+                Tape(
+                  title: 'GS ${units.speed.symbol}',
+                  value: displayGs,
+                  step: units.speed == SpeedUnit.metersPerSecond ? 2 : 5,
+                  minValue: 0,
+                  width: dense ? 56 : 70,
+                  height: tapeHeight,
+                  readoutSize: readout,
+                ),
+                SizedBox(
+                  width: dial,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AttitudeIndicator(
+                        rollRad: motion.roll * math.pi / 180,
+                        pitchRad: motion.pitch * math.pi / 180,
+                        headingDeg: heading,
+                        windFromDeg: windDeg,
+                        size: dense ? dial : 196,
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: 4,
+                        children: [
+                          Text('HDG', style: AlloyText.label(p.ink2).copyWith(fontSize: 10)),
+                          Reading('${(heading.round() % 360).toString().padLeft(3, '0')}°', size: dense ? 13 : 14),
+                          if (!motion.windSpeed.isNaN)
+                            Flexible(
+                              child: Text(
+                                windy
+                                    ? '· ${units.convertSpeed(motion.windSpeed).toStringAsFixed(1)}${units.speed.symbol} ${motion.windFromDeg.round()}°'
+                                    : '· calm',
+                                style: TextStyle(fontSize: 11, color: p.ink2),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
-                  SizedBox(
-                    width: 200,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AttitudeIndicator(
-                          rollRad: motion.roll * math.pi / 180,
-                          pitchRad: motion.pitch * math.pi / 180,
-                          headingDeg: heading,
-                          windFromDeg: windDeg,
-                        ),
-                        SizedBox(
-                          width: 200,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            spacing: 4,
-                            children: [
-                              Text('HDG', style: AlloyText.label(p.ink2).copyWith(fontSize: 10)),
-                              Reading('${(heading.round() % 360).toString().padLeft(3, '0')}°', size: 14),
-                              if (!motion.windSpeed.isNaN)
-                                Flexible(
-                                  child: Text(
-                                    windy
-                                        ? '· ${units.convertSpeed(motion.windSpeed).toStringAsFixed(1)}${units.speed.symbol} ${motion.windFromDeg.round()}°'
-                                        : '· calm',
-                                    style: TextStyle(fontSize: 11, color: p.ink2),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Tape(
-                    title: 'ALT REL ${units.altitude.symbol}',
-                    value: displayAlt,
-                    step: units.altitude == AltitudeUnit.feet ? 20 : 5,
-                    width: 80,
-                    trend: displayClimb,
-                  ),
-                ],
-              ),
+                ),
+                Tape(
+                  title: 'ALT REL ${units.altitude.symbol}',
+                  value: displayAlt,
+                  step: units.altitude == AltitudeUnit.feet ? 20 : 5,
+                  width: dense ? 66 : 80,
+                  height: tapeHeight,
+                  readoutSize: readout,
+                  trend: displayClimb,
+                ),
+              ],
             );
           },
         ),
@@ -321,9 +329,7 @@ class _ActionStackState extends State<ActionStack> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 10,
-          children: [
-            body,
-          ],
+          children: [body],
         ),
       ),
     );
